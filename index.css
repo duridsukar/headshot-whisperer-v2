@@ -1,4 +1,6 @@
-@import "tailwindcss";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
 /* Custom animations */
 @keyframes spin-slow {
@@ -30,52 +32,15 @@
   }
 }
 
-@keyframes pulse-glow {
-  0%, 100% {
-    box-shadow: 0 0 20px rgba(79, 70, 229, 0.5);
-  }
-  50% {
-    box-shadow: 0 0 30px rgba(79, 70, 229, 0.8);
-  }
+/* Apply custom animations */
+.animate-spin-slow {
+  animation: spin-slow 3s linear infinite;
 }
 
-@layer utilities {
-  .animate-spin-slow {
-    animation: spin-slow 3s linear infinite;
-  }
-
-  .animate-fade-in {
-    animation: fade-in 0.3s ease-in;
-  }
-
-  .animate-slide-in-top {
-    animation: slide-in-top 0.4s ease-out;
-  }
-
-  .pulse-glow {
-    animation: pulse-glow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-  }
-
-  /* Focus styles for accessibility */
-  .focus-visible-ring {
-    outline: 2px solid #4F46E5;
-    outline-offset: 2px;
-  }
-
-  /* Touch-friendly buttons */
-  .touch-button {
-    min-height: 44px;
-    min-width: 44px;
-  }
+.animate-fade-in {
+  animation: fade-in 0.3s ease-out;
 }
 
-/* Smooth scrolling */
-html {
-  scroll-behavior: smooth;
-}
-
-/* Focus outline for keyboard navigation */
-:focus-visible {
-  outline: 2px solid #4F46E5;
-  outline-offset: 2px;
+.animate-slide-in-top {
+  animation: slide-in-top 0.4s ease-out;
 }

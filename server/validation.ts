@@ -7,7 +7,8 @@
 import { z } from 'zod';
 
 // Allowed image MIME types
-const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+type MimeType = 'image/jpeg' | 'image/png' | 'image/webp';
+const ALLOWED_MIME_TYPES: MimeType[] = ['image/jpeg', 'image/png', 'image/webp'];
 
 // Max sizes
 const MAX_IMAGE_SIZE_MB = 10;
@@ -35,10 +36,8 @@ export const GenerateImageRequestSchema = z.object({
     ),
 
   mimeType: z
-    .enum(ALLOWED_MIME_TYPES, {
-      errorMap: () => ({
-        message: `Only ${ALLOWED_MIME_TYPES.join(', ')} images are allowed`,
-      }),
+    .enum(['image/jpeg', 'image/png', 'image/webp'] as const, {
+      message: `Only ${ALLOWED_MIME_TYPES.join(', ')} images are allowed`,
     }),
 
   prompt: z
@@ -90,7 +89,7 @@ export const validateRequest = <T>(schema: z.ZodSchema<T>, data: unknown): T => 
     return schema.parse(data);
   } catch (error) {
     if (error instanceof z.ZodError) {
-      const messages = error.errors.map((e) => `${e.path.join('.')}: ${e.message}`);
+      const messages = error.issues.map((e) => `${e.path.join('.')}: ${e.message}`);
       throw new Error(`Validation failed: ${messages.join(', ')}`);
     }
     throw error;

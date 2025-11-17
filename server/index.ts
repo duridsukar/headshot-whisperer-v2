@@ -1,9 +1,12 @@
 import express, { Request, Response, NextFunction } from 'express';
 import dotenv from 'dotenv';
-import { GoogleGenAI, Modality } from '@google/genai';
+import cors from 'cors';
+import helmet from 'helmet';
+import { GoogleGenAI } from '@google/genai';
 import type { GenerateContentResponse } from '@google/genai';
 import { addToWaitlist, getAllEmails, getWaitlistStats } from './waitlist';
 import { createRateLimiter } from './rateLimit';
+import { authenticateAdmin } from './auth';
 import {
   GenerateImageRequestSchema,
   validateRequest,
@@ -19,6 +22,9 @@ const validateEnv = () => {
   if (!process.env.GEMINI_API_KEY) {
     console.error('FATAL: GEMINI_API_KEY is not set in environment variables');
     process.exit(1);
+  }
+  if (!process.env.ADMIN_API_KEY) {
+    console.error('WARNING: ADMIN_API_KEY is not set - admin endpoints will be inaccessible');
   }
 };
 
@@ -39,29 +45,43 @@ const sessionRateLimiter = createRateLimiter({
 });
 
 // Middleware
-app.use(express.json({ limit: '12mb' })); // Support larger image uploads
+app.use(express.json({ limit: '5mb' })); // Reduced from 12mb for security
 
-// Enable CORS for development
-app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin', '*');
-  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Session-Id');
+// CORS Configuration - Environment-aware allowed origins
+const allowedOrigins = process.env.NODE_ENV === 'production'
+  ? (process.env.ALLOWED_ORIGINS?.split(',') || ['https://your-domain.com']) // Replace with actual production domain
+  : ['http://localhost:3000', 'http://localhost:5173'];
 
-  if (req.method === 'OPTIONS') {
-    res.sendStatus(200);
-  } else {
-    next();
-  }
-});
+app.use(cors({
+  origin: (origin, callback) => {
+    // Allow requests with no origin (like mobile apps or curl requests)
+    if (!origin) return callback(null, true);
 
-// Security headers
-app.use((req, res, next) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('X-XSS-Protection', '1; mode=block');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  next();
-});
+    if (allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  credentials: true,
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Session-Id', 'X-API-Key']
+}));
+
+// Security headers with Helmet
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      imgSrc: ["'self'", "data:", "blob:"],
+      scriptSrc: ["'self'", "'unsafe-inline'"], // Adjust as needed for your frontend
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      connectSrc: process.env.NODE_ENV === 'production'
+        ? ["'self'"]
+        : ["'self'", "http://localhost:3000", "http://localhost:3001"] // Allow API calls in development
+    }
+  },
+  crossOriginEmbedderPolicy: false // Needed for some image handling
+}));
 
 // Request logging
 app.use((req, res, next) => {
@@ -93,6 +113,12 @@ const getSessionID = (req: Request): string => {
 const rateLimitMiddleware = (req: Request, res: Response, next: NextFunction) => {
   const ip = getClientIP(req);
   const sessionId = getSessionID(req);
+
+  // Skip rate limiting in development
+  if (process.env.NODE_ENV !== 'production') {
+    console.log('[Dev Mode] Rate limiting disabled for testing');
+    return next();
+  }
 
   // Check IP rate limit (more lenient)
   const ipLimit = ipRateLimiter.check(ip);
@@ -165,11 +191,12 @@ app.post(
       // Call Gemini API
       const response: GenerateContentResponse = await ai.models.generateContent({
         model: 'gemini-2.5-flash-image',
-        contents: {
+        contents: [{
+          role: 'user',
           parts: [imagePart, textPart],
-        },
+        }],
         config: {
-          responseModalities: [Modality.IMAGE],
+          responseModalities: ['IMAGE'],
         },
       });
 
@@ -301,9 +328,9 @@ app.post('/api/waitlist', (req: Request, res: Response) => {
 
 /**
  * GET /api/waitlist/stats
- * Get waitlist statistics (admin only)
+ * Get waitlist statistics (admin only - requires API key)
  */
-app.get('/api/waitlist/stats', (req: Request, res: Response) => {
+app.get('/api/waitlist/stats', authenticateAdmin, (req: Request, res: Response) => {
   try {
     const stats = getWaitlistStats();
     res.json(stats);
@@ -319,9 +346,9 @@ app.get('/api/waitlist/stats', (req: Request, res: Response) => {
 
 /**
  * GET /api/waitlist/emails
- * Get all emails (admin only - no auth for MVP)
+ * Get all emails (admin only - requires API key)
  */
-app.get('/api/waitlist/emails', (req: Request, res: Response) => {
+app.get('/api/waitlist/emails', authenticateAdmin, (req: Request, res: Response) => {
   try {
     const emails = getAllEmails();
     res.json({

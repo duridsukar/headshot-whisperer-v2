@@ -316,6 +316,15 @@ FRONTEND_URL=http://localhost:3000
 
 ## Changelog
 
+- **2025-11-17:** Critical security fixes applied
+  - Fixed CORS configuration (environment-aware allowed origins)
+  - Added authentication middleware for admin endpoints
+  - Reduced request size limit from 12MB to 5MB
+  - Implemented Helmet for comprehensive security headers
+  - Added ADMIN_API_KEY for admin endpoint protection
+  - Created `.env.example` with security documentation
+  - Added API key rotation instructions
+
 - **2024-11-16:** Initial security implementation (MVP)
   - Backend API proxy
   - Rate limiting (in-memory)
