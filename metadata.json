@@ -1,0 +1,5 @@
+{
+  "name": "Headshot Whisperer",
+  "description": "An application for users to upload a photo and receive professional headshot variations using AI. Users can refine styles and apply custom edits through text prompts.",
+  "requestFramePermissions": []
+}

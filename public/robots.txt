@@ -1,0 +1,30 @@
+# Headshot Whisperer robots.txt
+# SEO optimized crawling rules
+
+# Allow all crawlers
+User-agent: *
+Allow: /
+
+# Disallow private/admin areas (if any)
+Disallow: /admin/
+Disallow: /.env*
+Disallow: /node_modules/
+
+# Crawl delay (be nice to servers)
+Crawl-delay: 1
+
+# Sitemaps
+Sitemap: https://headshotwhisperer.com/sitemap.xml
+Sitemap: https://headshotwhisperer.com/sitemap-images.xml
+
+# Specific crawlers
+User-agent: AdsBot-Google
+Allow: /
+
+User-agent: Googlebot
+Allow: /
+Crawl-delay: 0.5
+
+User-agent: Bingbot
+Allow: /
+Crawl-delay: 1
